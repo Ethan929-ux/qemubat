@@ -2,7 +2,13 @@
 setlocal enabledelayedexpansion
 
 set QEMU_PATH="C:\Program Files\qemu"
-cd %QEMU_PATH%
+
+if not exist "%QEMU_PATH%\qemu-system-x86_64.exe" (
+    echo QEMU was not found.
+    set /p QEMU_PATH="Enter the path to qemus folder: "
+)
+
+cd /d %QEMU_PATH%
 
 set VM_DIR=%~dp0VMs
 if not exist "%VM_DIR%" mkdir "%VM_DIR%"
@@ -39,6 +45,7 @@ if "%diskpath%"=="" set diskpath=%USERPROFILE%\Desktop\%vmname%-disk.qcow2
 set /p disksize="Enter disk size (e.g. 40G): "
 set /p isopath="Enter ISO path (leave blank if none): "
 set /p ram="Enter RAM in MB (e.g. 4096): "
+set "cpus="
 set /p cpus="Enter number of CPUs (e.g. 2): "
 
 echo DISK=%diskpath%> "%VM_CFG%"
@@ -83,9 +90,9 @@ echo [2] Boot from Disk
 set /p bootchoice="Choose option: "
 
 if "%bootchoice%"=="1" (
-    qemu-system-x86_64.exe -m %RAM% -smp %CPUS% -hda "%DISK%" -cdrom "%ISO%" -boot d -vga virtio -display sdl
+    qemu-system-x86_64.exe -m %RAM% -smp %CPUS% -hda "%DISK%" -cdrom "%ISO%" -boot d -vga virtio -display sdl -usb -device usb-tablet
 ) else (
-    qemu-system-x86_64.exe -m %RAM% -smp %CPUS% -hda "%DISK%" -vga virtio -display sdl
+    qemu-system-x86_64.exe -m %RAM% -smp %CPUS% -hda "%DISK%" -vga virtio -display sdl -usb -device usb-tablet
 )
 
 pause
