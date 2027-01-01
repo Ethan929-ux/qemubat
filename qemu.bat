@@ -19,7 +19,7 @@ echo QEMU was not found on PATH or in the usual install folders.
 set "QEMU_PATH="
 set /p "QEMU_PATH=Enter the path to qemu's folder, for example C:\Program Files\qemu: "
 if not defined QEMU_PATH goto quit
-set QEMU_PATH=!QEMU_PATH:"=!
+set "QEMU_PATH=%QEMU_PATH:"=%"
 if "!QEMU_PATH:~-1!"=="\" set "QEMU_PATH=!QEMU_PATH:~0,-1!"
 if not exist "!QEMU_PATH!\qemu-system-x86_64.exe" (
     echo [x] qemu-system-x86_64.exe was not found in that folder.
@@ -66,16 +66,16 @@ echo --- Create New VM ---
 set "vmname="
 set /p "vmname=Enter VM name, spaces and \ / : are removed: "
 if not defined vmname goto menu
-set "vmname=!vmname: =!"
-set vmname=!vmname:"=!
-set "vmname=!vmname:\=!"
-set "vmname=!vmname:/=!"
-set "vmname=!vmname::=!"
-set "vmname=!vmname:*=!"
-set "vmname=!vmname:?=!"
-set "vmname=!vmname:<=!"
-set "vmname=!vmname:>=!"
-set "vmname=!vmname:|=!"
+set "vmname=%vmname:"=%"
+set "vmname=%vmname: =%"
+set "vmname=%vmname:\=%"
+set "vmname=%vmname:/=%"
+set "vmname=%vmname::=%"
+set "vmname=%vmname:*=%"
+set "vmname=%vmname:?=%"
+set "vmname=%vmname:<=%"
+set "vmname=%vmname:>=%"
+set "vmname=%vmname:|=%"
 if not defined vmname (
     echo [x] That name is empty after removing invalid characters.
     call :pause
@@ -92,7 +92,7 @@ echo.
 set "diskpath="
 set /p "diskpath=Enter path for disk image, or leave blank for Desktop default: "
 if not defined diskpath set "diskpath=!USERPROFILE!\Desktop\!vmname!-disk.qcow2"
-set diskpath=!diskpath:"=!
+set "diskpath=%diskpath:"=%"
 
 set "disksize="
 set /p "disksize=Enter disk size, for example 40G. Default 20G: "
@@ -105,7 +105,7 @@ if errorlevel 1 (
 
 set "isopath="
 set /p "isopath=Enter ISO path, or leave blank for none: "
-set isopath=!isopath:"=!
+set "isopath=%isopath:"=%"
 if defined isopath if not exist "!isopath!" echo [x] Warning: ISO file not found: !isopath!
 
 set "ram="
@@ -160,7 +160,7 @@ echo.
 set "vmchoice="
 set /p "vmchoice=Enter VM name or number: "
 if not defined vmchoice goto menu
-set vmchoice=!vmchoice:"=!
+set "vmchoice=%vmchoice:"=%"
 call :pick_vm "!vmchoice!"
 if errorlevel 1 (
     echo [x] VM not found.
@@ -257,7 +257,7 @@ echo.
 set "vmchoice="
 set /p "vmchoice=Enter VM name or number to edit: "
 if not defined vmchoice goto menu
-set vmchoice=!vmchoice:"=!
+set "vmchoice=%vmchoice:"=%"
 call :pick_vm "!vmchoice!"
 if errorlevel 1 (
     echo [x] VM not found.
@@ -281,7 +281,7 @@ echo.
 set "vmchoice="
 set /p "vmchoice=Enter VM name or number to delete: "
 if not defined vmchoice goto menu
-set vmchoice=!vmchoice:"=!
+set "vmchoice=%vmchoice:"=%"
 call :pick_vm "!vmchoice!"
 if errorlevel 1 (
     echo [x] VM not found.
@@ -312,7 +312,7 @@ echo Current QEMU path: !QEMU_PATH!
 set "newqemu="
 set /p "newqemu=Enter the path to qemu's folder, blank cancels: "
 if not defined newqemu goto menu
-set newqemu=!newqemu:"=!
+set "newqemu=%newqemu:"=%"
 if "!newqemu:~-1!"=="\" set "newqemu=!newqemu:~0,-1!"
 if not exist "!newqemu!\qemu-system-x86_64.exe" (
     echo [x] qemu-system-x86_64.exe was not found in that folder.
