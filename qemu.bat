@@ -80,8 +80,9 @@ if not defined diskpath set "diskpath=!USERPROFILE!\Desktop\!vmname!-disk.qcow2"
 set "disksize="
 set /p "disksize=Enter disk size, for example 40G. Default 20G: "
 if not defined disksize set "disksize=20G"
-echo(!disksize!| findstr /r /c:"^[0-9][0-9]*[KMGTkmgt]*$" >nul
-if errorlevel 1 (
+set "badnum="
+for /f "delims=0123456789KMGTkmgt" %%x in ("!disksize!") do set "badnum=1"
+if defined badnum (
     echo [x] Invalid disk size, using 20G.
     set "disksize=20G"
 )
@@ -93,8 +94,9 @@ if defined isopath if not exist "!isopath!" echo [x] Warning: ISO file not found
 set "ram="
 set /p "ram=Enter RAM in MB, default 2048: "
 if not defined ram set "ram=2048"
-echo(!ram!| findstr /r /c:"^[0-9][0-9]*$" >nul
-if errorlevel 1 (
+set "badnum="
+for /f "delims=0123456789" %%x in ("!ram!") do set "badnum=1"
+if defined badnum (
     echo [x] Invalid RAM value, using 2048.
     set "ram=2048"
 )
@@ -102,8 +104,9 @@ if errorlevel 1 (
 set "cpus="
 set /p "cpus=Enter number of CPUs, default 2: "
 if not defined cpus set "cpus=2"
-echo(!cpus!| findstr /r /c:"^[0-9][0-9]*$" >nul
-if errorlevel 1 (
+set "badnum="
+for /f "delims=0123456789" %%x in ("!cpus!") do set "badnum=1"
+if defined badnum (
     echo [x] Invalid CPU count, using 2.
     set "cpus=2"
 )
@@ -377,10 +380,12 @@ for /f "usebackq tokens=1,* delims==" %%a in ("%~1") do (
 )
 if not defined RAM set "RAM=2048"
 if not defined CPUS set "CPUS=2"
-echo(!RAM!| findstr /r /c:"^[0-9][0-9]*$" >nul
-if errorlevel 1 set "RAM=2048"
-echo(!CPUS!| findstr /r /c:"^[0-9][0-9]*$" >nul
-if errorlevel 1 set "CPUS=2"
+set "badnum="
+for /f "delims=0123456789" %%x in ("!RAM!") do set "badnum=1"
+if defined badnum set "RAM=2048"
+set "badnum="
+for /f "delims=0123456789" %%x in ("!CPUS!") do set "badnum=1"
+if defined badnum set "CPUS=2"
 exit /b 0
 
 :show_cfg
