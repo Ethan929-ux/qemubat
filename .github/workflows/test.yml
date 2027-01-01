@@ -62,11 +62,11 @@ jobs:
           $disk = "$env:USERPROFILE\Desktop\vm & echo pwned>pwned.txt-disk.qcow2"
 
           Write-Host "== create =="
-          $o = Run-Bat @("1", "testvm", $disk, "40G", "", "4096", "2", "7")
+          $o = Run-Bat @("1", "testvm", $disk, "40G", "", "4096", "2", "", "5902", "7")
           Write-Host $o
           if (-not (Test-Path "VMs\testvm.cfg")) { throw "cfg was not created" }
           $cfg = Get-Content "VMs\testvm.cfg" -Raw
-          foreach ($want in @("DISK=$disk", "DISKSIZE=40G", "ISO=", "RAM=4096", "CPUS=2")) {
+          foreach ($want in @("DISK=$disk", "DISKSIZE=40G", "ISO=", "RAM=4096", "CPUS=2", "VNCHOST=127.0.0.1", "VNCPORT=5902")) {
               if (-not $cfg.Contains($want)) { throw "cfg missing '$want'. cfg: $cfg" }
           }
           if (Test-Path "pwned.txt") { throw "disk path injected a command via >" }
@@ -81,7 +81,9 @@ jobs:
               "DISKSIZE=40G",
               "ISO=C:\does-not-exist\missing.iso",
               "RAM=4096 & echo pwned2>pwned2.txt",
-              "CPUS=2"
+              "CPUS=2",
+              "VNCHOST=0.0.0.0",
+              "VNCPORT=5901"
           ) | Set-Content "VMs\testvm.cfg" -Encoding ascii
           $o = Run-Bat @("2", "1", "1", "7")
           Write-Host $o
@@ -89,6 +91,13 @@ jobs:
           $log = Read-Log
           if (-not $log.Contains("qemu-system-x86_64.exe -name testvm -m 2048 -smp 2")) { throw "launch args wrong: $log" }
           if (-not $log.Contains("-drive file=$disk,format=qcow2")) { throw "disk arg wrong: $log" }
+
+          Write-Host "== headless VNC launch =="
+          Remove-Item $env:FAKE_QEMU_LOG -ErrorAction SilentlyContinue
+          $o = Run-Bat @("2", "1", "4", "7")
+          Write-Host $o
+          $log = Read-Log
+          if (-not $log.Contains("-vga std -display none -vnc 0.0.0.0:1")) { throw "VNC launch args wrong: $log" }
 
           Write-Host "== boot from missing ISO =="
           $o = Run-Bat @("2", "1", "2", "7")
