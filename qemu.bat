@@ -23,7 +23,7 @@ set QEMU_PATH=!QEMU_PATH:"=!
 if "!QEMU_PATH:~-1!"=="\" set "QEMU_PATH=!QEMU_PATH:~0,-1!"
 if not exist "!QEMU_PATH!\qemu-system-x86_64.exe" (
     echo [x] qemu-system-x86_64.exe was not found in that folder.
-    pause
+    call :pause
     exit /b 1
 )
 call :save_qemu_path
@@ -46,6 +46,10 @@ echo [7] Exit
 echo.
 set "choice="
 set /p "choice=Select an option: "
+if not defined choice (
+    if defined QEMUBAT_NO_PAUSE goto quit
+    goto menu
+)
 
 if "!choice!"=="1" goto create
 if "!choice!"=="2" goto launch
@@ -74,13 +78,13 @@ set "vmname=!vmname:>=!"
 set "vmname=!vmname:|=!"
 if not defined vmname (
     echo [x] That name is empty after removing invalid characters.
-    pause
+    call :pause
     goto menu
 )
 set "VM_CFG=!VM_DIR!\!vmname!.cfg"
 if exist "!VM_CFG!" (
     echo [x] A VM named !vmname! already exists.
-    pause
+    call :pause
     goto menu
 )
 
@@ -140,7 +144,7 @@ if errorlevel 1 echo [x] qemu-img failed to create the disk image.
 :create_done
 echo [*] VM !vmname! created.
 echo     Config: !VM_CFG!
-pause
+call :pause
 goto menu
 
 :launch
@@ -149,7 +153,7 @@ echo Available VMs:
 call :print_vm_list
 if "!count!"=="0" (
     echo No VMs yet. Create one first.
-    pause
+    call :pause
     goto menu
 )
 echo.
@@ -160,13 +164,13 @@ set vmchoice=!vmchoice:"=!
 call :pick_vm "!vmchoice!"
 if errorlevel 1 (
     echo [x] VM not found.
-    pause
+    call :pause
     goto menu
 )
 call :load_cfg "!VM_CFG!"
 if not defined DISK (
     echo [x] This VM has no DISK set in its config.
-    pause
+    call :pause
     goto menu
 )
 if not exist "!DISK!" echo [x] Warning: disk image not found: !DISK!
@@ -200,12 +204,12 @@ goto vm_done
 :boot_iso
 if not defined ISO (
     echo [x] No ISO set in this VM's config.
-    pause
+    call :pause
     goto menu
 )
 if not exist "!ISO!" (
     echo [x] ISO file not found: !ISO!
-    pause
+    call :pause
     goto menu
 )
 "!QEMU_PATH!\qemu-system-x86_64.exe" -name "!vmname!" -m !RAM! -smp !CPUS! -drive "file=!DISK!,format=qcow2" -cdrom "!ISO!" -boot d -vga virtio -display sdl -usb -device usb-tablet
@@ -214,7 +218,7 @@ goto vm_done
 :vm_done
 echo.
 echo [*] VM stopped.
-pause
+call :pause
 goto menu
 
 :list
@@ -231,13 +235,13 @@ for %%f in ("!VM_DIR!\*.cfg") do (
     call :show_cfg "%%~ff"
 )
 echo.
-pause
+call :pause
 goto menu
 
 :list_empty
 echo No VMs yet.
 echo.
-pause
+call :pause
 goto menu
 
 :edit
@@ -246,7 +250,7 @@ echo Available VMs:
 call :print_vm_list
 if "!count!"=="0" (
     echo No VMs yet.
-    pause
+    call :pause
     goto menu
 )
 echo.
@@ -257,7 +261,7 @@ set vmchoice=!vmchoice:"=!
 call :pick_vm "!vmchoice!"
 if errorlevel 1 (
     echo [x] VM not found.
-    pause
+    call :pause
     goto menu
 )
 echo Opening !VM_CFG! in Notepad...
@@ -270,7 +274,7 @@ echo Available VMs:
 call :print_vm_list
 if "!count!"=="0" (
     echo No VMs yet.
-    pause
+    call :pause
     goto menu
 )
 echo.
@@ -281,7 +285,7 @@ set vmchoice=!vmchoice:"=!
 call :pick_vm "!vmchoice!"
 if errorlevel 1 (
     echo [x] VM not found.
-    pause
+    call :pause
     goto menu
 )
 call :load_cfg "!VM_CFG!"
@@ -299,7 +303,7 @@ if defined DISK if exist "!DISK!" (
     if /i "!confirm!"=="y" del "!DISK!"
     if /i "!confirm!"=="y" echo [*] Disk image deleted.
 )
-pause
+call :pause
 goto menu
 
 :change_qemu
@@ -312,13 +316,13 @@ set newqemu=!newqemu:"=!
 if "!newqemu:~-1!"=="\" set "newqemu=!newqemu:~0,-1!"
 if not exist "!newqemu!\qemu-system-x86_64.exe" (
     echo [x] qemu-system-x86_64.exe was not found in that folder.
-    pause
+    call :pause
     goto menu
 )
 set "QEMU_PATH=!newqemu!"
 call :save_qemu_path
 echo [*] QEMU path set to !QEMU_PATH!
-pause
+call :pause
 goto menu
 
 :quit
@@ -412,4 +416,9 @@ set "isoinfo=none"
 if defined ISO set "isoinfo=!ISO!"
 if defined ISO if not exist "!ISO!" set "isoinfo=!ISO! [file missing]"
 echo     ISO:  !isoinfo!
+exit /b 0
+
+:pause
+rem Skipped when QEMUBAT_NO_PAUSE is set, for scripted runs.
+if not defined QEMUBAT_NO_PAUSE pause
 exit /b 0

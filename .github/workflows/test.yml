@@ -7,6 +7,7 @@ on:
 jobs:
   test:
     runs-on: windows-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
 
@@ -42,6 +43,7 @@ jobs:
           $ErrorActionPreference = "Stop"
           $env:QEMU_PATH = $env:FAKE_QEMU
           $env:FAKE_QEMU_LOG = Join-Path $PWD "qemu-calls.log"
+          $env:QEMUBAT_NO_PAUSE = "1"
 
           function Run-Bat([string[]]$lines) {
               $in = Join-Path $PWD "input.txt"
@@ -60,7 +62,7 @@ jobs:
           $disk = "$env:USERPROFILE\Desktop\vm & echo pwned>pwned.txt-disk.qcow2"
 
           Write-Host "== create =="
-          $o = Run-Bat @("1", "testvm", $disk, "40G", "", "4096", "2", "", "7")
+          $o = Run-Bat @("1", "testvm", $disk, "40G", "", "4096", "2", "7")
           Write-Host $o
           if (-not (Test-Path "VMs\testvm.cfg")) { throw "cfg was not created" }
           $cfg = Get-Content "VMs\testvm.cfg" -Raw
@@ -81,7 +83,7 @@ jobs:
               "RAM=4096 & echo pwned2>pwned2.txt",
               "CPUS=2"
           ) | Set-Content "VMs\testvm.cfg" -Encoding ascii
-          $o = Run-Bat @("2", "1", "1", "", "7")
+          $o = Run-Bat @("2", "1", "1", "7")
           Write-Host $o
           if (Test-Path "pwned2.txt") { throw "cfg RAM value injected a command" }
           $log = Read-Log
@@ -89,18 +91,18 @@ jobs:
           if (-not $log.Contains("-drive file=$disk,format=qcow2")) { throw "disk arg wrong: $log" }
 
           Write-Host "== boot from missing ISO =="
-          $o = Run-Bat @("2", "1", "2", "", "7")
+          $o = Run-Bat @("2", "1", "2", "7")
           Write-Host $o
           if (-not $o.Contains("ISO file not found")) { throw "missing ISO was not reported" }
 
           Write-Host "== list =="
-          $o = Run-Bat @("3", "", "7")
+          $o = Run-Bat @("3", "7")
           Write-Host $o
           if (-not $o.Contains("RAM: 2048 MB")) { throw "list did not show VM details" }
           if (-not $o.Contains("[file missing]")) { throw "list did not flag missing files" }
 
           Write-Host "== delete =="
-          $o = Run-Bat @("5", "1", "y", "", "7")
+          $o = Run-Bat @("5", "1", "y", "7")
           Write-Host $o
           if (Test-Path "VMs\testvm.cfg") { throw "cfg was not deleted" }
 

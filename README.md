@@ -51,7 +51,7 @@ Earlier versions loaded every line of a `.cfg` as an environment variable and ex
 
 ## Testing
 
-A Windows GitHub Actions workflow (`.github/workflows/test.yml`) runs `qemu.bat` against stub QEMU executables: it creates a VM, checks the written config and arguments, launches with a command-injection payload in the config, lists, and deletes. Run it from the Actions tab; it needs no local Windows machine.
+A Windows GitHub Actions workflow (`.github/workflows/test.yml`) runs `qemu.bat` against stub QEMU executables: it creates a VM, checks the written config and arguments, launches with a command-injection payload in the config, lists, and deletes. Run it from the Actions tab; it needs no local Windows machine. Set `QEMUBAT_NO_PAUSE=1` to skip the "press any key" pauses for scripted runs.
 
 ## Notes
 
