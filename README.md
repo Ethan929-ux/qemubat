@@ -41,7 +41,7 @@ RAM=4096
 CPUS=2
 ```
 
-One `KEY=VALUE` per line. Keys are case-insensitive. Only `DISK`, `DISKSIZE`, `ISO`, `RAM` and `CPUS` are read; `RAM` and `CPUS` must be plain numbers, otherwise the defaults (2048 MB, 2 CPUs) are used. Value text is taken literally, so paths with spaces, `&`, `(`, `)` or `!` are fine. You can edit a `.cfg` by hand or from menu option 4.
+One `KEY=VALUE` per line. Keys are case-insensitive. Only `DISK`, `DISKSIZE`, `ISO`, `RAM` and `CPUS` are read; `RAM` and `CPUS` must be plain numbers, otherwise the defaults (2048 MB, 2 CPUs) are used. Value text is taken literally, so paths with spaces, `&`, `(`, `)` or `>` are fine (avoid `%` and `!` in values). You can edit a `.cfg` by hand or from menu option 4.
 
 `VMs/` and `settings.cfg` are ignored by git so your disk images and machine-specific QEMU path stay local.
 
