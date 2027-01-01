@@ -1,0 +1,107 @@
+name: Windows test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build fake QEMU stubs
+        shell: pwsh
+        run: |
+          $qemu = Join-Path $env:RUNNER_TEMP "fakeqemu"
+          New-Item -ItemType Directory -Force -Path $qemu | Out-Null
+          $cs = Join-Path $qemu "stub.cs"
+          Set-Content -Path $cs -Encoding ascii -Value @'
+          using System;
+          using System.IO;
+          class Stub {
+              static int Main(string[] args) {
+                  string log = Environment.GetEnvironmentVariable("FAKE_QEMU_LOG");
+                  if (!string.IsNullOrEmpty(log)) {
+                      string self = Path.GetFileName(System.Reflection.Assembly.GetExecutingAssembly().Location);
+                      File.AppendAllText(log, self + " " + string.Join(" ", args) + "\n");
+                  }
+                  return 0;
+              }
+          }
+          '@
+          $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /out:"$qemu\qemu-img.exe" $cs
+          if ($LASTEXITCODE -ne 0) { throw "csc failed" }
+          Copy-Item "$qemu\qemu-img.exe" "$qemu\qemu-system-x86_64.exe"
+          "FAKE_QEMU=$qemu" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Run qemu.bat scenarios
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $env:QEMU_PATH = $env:FAKE_QEMU
+          $env:FAKE_QEMU_LOG = Join-Path $PWD "qemu-calls.log"
+
+          function Run-Bat([string[]]$lines) {
+              $in = Join-Path $PWD "input.txt"
+              $out = Join-Path $PWD "output.txt"
+              $lines | Set-Content -Path $in -Encoding ascii
+              & cmd.exe /c "qemu.bat < input.txt > output.txt 2>&1"
+              if (-not (Test-Path $out)) { throw "no output captured" }
+              return Get-Content $out -Raw
+          }
+
+          function Read-Log() {
+              if (-not (Test-Path $env:FAKE_QEMU_LOG)) { return "" }
+              return Get-Content $env:FAKE_QEMU_LOG -Raw
+          }
+
+          $disk = "$env:USERPROFILE\Desktop\vm & echo pwned>pwned.txt-disk.qcow2"
+
+          Write-Host "== create =="
+          $o = Run-Bat @("1", "testvm", $disk, "40G", "", "4096", "2", "", "7")
+          Write-Host $o
+          if (-not (Test-Path "VMs\testvm.cfg")) { throw "cfg was not created" }
+          $cfg = Get-Content "VMs\testvm.cfg" -Raw
+          foreach ($want in @("DISK=$disk", "DISKSIZE=40G", "ISO=", "RAM=4096", "CPUS=2")) {
+              if (-not $cfg.Contains($want)) { throw "cfg missing '$want'. cfg: $cfg" }
+          }
+          if (Test-Path "pwned.txt") { throw "disk path injected a command via >" }
+          if (Test-Path "pwned.txt-disk.qcow2") { throw "disk path injected a command" }
+          $log = Read-Log
+          if (-not $log.Contains("qemu-img.exe create -f qcow2 $disk 40G")) { throw "qemu-img args wrong: $log" }
+
+          Write-Host "== launch with malicious cfg =="
+          Remove-Item $env:FAKE_QEMU_LOG -ErrorAction SilentlyContinue
+          @(
+              "DISK=$disk",
+              "DISKSIZE=40G",
+              "ISO=C:\does-not-exist\missing.iso",
+              "RAM=4096 & echo pwned2>pwned2.txt",
+              "CPUS=2"
+          ) | Set-Content "VMs\testvm.cfg" -Encoding ascii
+          $o = Run-Bat @("2", "1", "1", "", "7")
+          Write-Host $o
+          if (Test-Path "pwned2.txt") { throw "cfg RAM value injected a command" }
+          $log = Read-Log
+          if (-not $log.Contains("qemu-system-x86_64.exe -name testvm -m 2048 -smp 2")) { throw "launch args wrong: $log" }
+          if (-not $log.Contains("-drive file=$disk,format=qcow2")) { throw "disk arg wrong: $log" }
+
+          Write-Host "== boot from missing ISO =="
+          $o = Run-Bat @("2", "1", "2", "", "7")
+          Write-Host $o
+          if (-not $o.Contains("ISO file not found")) { throw "missing ISO was not reported" }
+
+          Write-Host "== list =="
+          $o = Run-Bat @("3", "", "7")
+          Write-Host $o
+          if (-not $o.Contains("RAM: 2048 MB")) { throw "list did not show VM details" }
+          if (-not $o.Contains("[file missing]")) { throw "list did not flag missing files" }
+
+          Write-Host "== delete =="
+          $o = Run-Bat @("5", "1", "y", "", "7")
+          Write-Host $o
+          if (Test-Path "VMs\testvm.cfg") { throw "cfg was not deleted" }
+
+          Write-Host "All qemu.bat scenarios passed."
