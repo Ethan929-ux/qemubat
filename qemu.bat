@@ -111,12 +111,24 @@ if defined badnum (
     set "cpus=2"
 )
 
+set "vnchost="
+set /p "vnchost=Enter VNC bind address for remote display, default 127.0.0.1: "
+if not defined vnchost set "vnchost=127.0.0.1"
+set "vncport="
+set /p "vncport=Enter VNC port for remote display, default 5901: "
+if not defined vncport set "vncport=5901"
+set "VNCHOST=!vnchost!"
+set "VNCPORT=!vncport!"
+call :norm_vnc
+
 (
     echo(DISK=!diskpath!
     echo(DISKSIZE=!disksize!
     echo(ISO=!isopath!
     echo(RAM=!ram!
     echo(CPUS=!cpus!
+    echo(VNCHOST=!VNCHOST!
+    echo(VNCPORT=!VNCPORT!
 ) > "!VM_CFG!"
 
 if exist "!diskpath!" goto create_done
@@ -165,16 +177,19 @@ echo RAM:  !RAM! MB
 echo CPUs: !CPUS!
 echo Disk: !DISK!
 if defined ISO echo ISO:  !ISO!
+echo VNC:  !VNCHOST!:!VNCPORT!
 echo.
 echo [1] Boot from disk
 echo [2] Boot from ISO installer
 echo [3] Boot from disk in snapshot mode, changes discarded
-echo [4] Back
+echo [4] Boot headless, view over VNC
+echo [5] Back
 set "bootchoice="
 set /p "bootchoice=Choose option: "
 if "!bootchoice!"=="1" goto boot_disk
 if "!bootchoice!"=="2" goto boot_iso
 if "!bootchoice!"=="3" goto boot_snapshot
+if "!bootchoice!"=="4" goto boot_vnc
 goto menu
 
 :boot_disk
@@ -183,6 +198,11 @@ goto vm_done
 
 :boot_snapshot
 "!QEMU_PATH!\qemu-system-x86_64.exe" -name "!vmname!" -m !RAM! -smp !CPUS! -drive "file=!DISK!,format=qcow2" -snapshot -vga virtio -display sdl -usb -device usb-tablet
+goto vm_done
+
+:boot_vnc
+echo [*] Headless VNC server on !VNCHOST!:!VNCPORT!
+"!QEMU_PATH!\qemu-system-x86_64.exe" -name "!vmname!" -m !RAM! -smp !CPUS! -drive "file=!DISK!,format=qcow2" -vga std -display none -vnc !VNCHOST!:!VNCDISPLAY! -usb -device usb-tablet
 goto vm_done
 
 :boot_iso
@@ -363,20 +383,24 @@ set "VM_CFG=!VM_DIR!\!picked!.cfg"
 exit /b 0
 
 :load_cfg
-rem Reads a VM config file into DISK, DISKSIZE, ISO, RAM and CPUS.
-rem Only those keys are read, and RAM/CPUS are forced to plain numbers, so a
+rem Reads a VM config file into DISK, DISKSIZE, ISO, RAM, CPUS and the VNC
+rem settings. Only those keys are read, and numeric fields are validated, so a
 rem crafted .cfg cannot inject commands or overwrite other variables.
 set "DISK="
 set "DISKSIZE="
 set "ISO="
 set "RAM="
 set "CPUS="
+set "VNCHOST="
+set "VNCPORT="
 for /f "usebackq tokens=1,* delims==" %%a in ("%~1") do (
     if /i "%%a"=="DISK" set "DISK=%%~b"
     if /i "%%a"=="DISKSIZE" set "DISKSIZE=%%~b"
     if /i "%%a"=="ISO" set "ISO=%%~b"
     if /i "%%a"=="RAM" set "RAM=%%~b"
     if /i "%%a"=="CPUS" set "CPUS=%%~b"
+    if /i "%%a"=="VNCHOST" set "VNCHOST=%%~b"
+    if /i "%%a"=="VNCPORT" set "VNCPORT=%%~b"
 )
 if not defined RAM set "RAM=2048"
 if not defined CPUS set "CPUS=2"
@@ -386,6 +410,23 @@ if defined badnum set "RAM=2048"
 set "badnum="
 for /f "delims=0123456789" %%x in ("!CPUS!") do set "badnum=1"
 if defined badnum set "CPUS=2"
+call :norm_vnc
+exit /b 0
+
+:norm_vnc
+rem Fills in defaults and validates VNCHOST and VNCPORT, then sets VNCDISPLAY.
+if not defined VNCHOST set "VNCHOST=127.0.0.1"
+set "badnum="
+for /f "delims=abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-" %%x in ("!VNCHOST!") do set "badnum=1"
+if defined badnum set "VNCHOST=127.0.0.1"
+if not defined VNCPORT set "VNCPORT=5901"
+set "badnum="
+for /f "delims=0123456789" %%x in ("!VNCPORT!") do set "badnum=1"
+if defined badnum set "VNCPORT=5901"
+set /a "vnctest=VNCPORT" 2>nul
+if !vnctest! LSS 5900 set "VNCPORT=5901"
+if !vnctest! GTR 5999 set "VNCPORT=5901"
+set /a "VNCDISPLAY=VNCPORT-5900"
 exit /b 0
 
 :show_cfg
@@ -399,6 +440,7 @@ set "isoinfo=none"
 if defined ISO set "isoinfo=!ISO!"
 if defined ISO if not exist "!ISO!" set "isoinfo=!ISO! [file missing]"
 echo     ISO:  !isoinfo!
+echo     VNC:  !VNCHOST!:!VNCPORT!
 exit /b 0
 
 :pause
